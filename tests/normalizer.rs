@@ -9,9 +9,6 @@ fn tables_dir() -> Option<PathBuf> {
     if let Ok(home) = std::env::var("VOICEREAD_HOME") { candidates.push(PathBuf::from(&home).join("models/tts/model/text/ru")); }
     candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("models/tts/model/text/ru"));
     candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("dist/models/tts/model/text/ru"));
-    if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        candidates.push(PathBuf::from(local).join("Temp/gigatool/tts-proto/models/tts/model/text/ru"));
-    }
     candidates.into_iter().find(|p| p.join("nouns.tsv").exists())
 }
 

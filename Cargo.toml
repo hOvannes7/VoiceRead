@@ -1,6 +1,6 @@
 [package]
 name = "voiceread"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
 description = "VoiceRead — local text-to-speech for selected text on the GigaEdge TTS model (Salute Developers) over ONNX Runtime"

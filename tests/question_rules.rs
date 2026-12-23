@@ -11,9 +11,6 @@ fn rules_path() -> Option<PathBuf> {
     }
     candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("models/tts/model/models/question_rules.json"));
     candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("dist/models/tts/model/models/question_rules.json"));
-    if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        candidates.push(PathBuf::from(local).join("Temp/gigatool/tts-proto/models/tts/model/models/question_rules.json"));
-    }
     candidates.into_iter().find(|p| p.exists())
 }
 

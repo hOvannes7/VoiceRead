@@ -10,7 +10,7 @@
 <p>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10 | 11">
 <img src="https://img.shields.io/badge/Rust-2021-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 2021">
-<img src="https://img.shields.io/badge/version-0.2.0-2ea44f?style=for-the-badge" alt="Версия 0.2.0">
+<img src="https://img.shields.io/badge/version-0.3.0-2ea44f?style=for-the-badge" alt="Версия 0.3.0">
 <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge" alt="MIT">
 </p>
 
