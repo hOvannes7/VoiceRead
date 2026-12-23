@@ -15,6 +15,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use voiceread::envelope::{StreamEnvelope, LEVEL_BARS};
 
+use crate::i18n::{self, K};
 use crate::overlay::{Overlay, OverlayState};
 use crate::settings::{Settings, Side};
 use crate::tray::Tray;
@@ -179,6 +180,17 @@ impl App {
     /// Применяет настройки на лету и сохраняет их.
     fn apply_settings(&mut self, s: Settings) {
         let hotkey_changed = s.hotkey != self.cfg.hotkey;
+        let lang_changed = s.language != self.cfg.language;
+        let autostart_changed = s.autostart != self.cfg.autostart;
+        if lang_changed {
+            i18n::set_language(s.language);
+        }
+        if autostart_changed {
+            match win::set_autostart(s.autostart) {
+                Ok(()) => log_line(if s.autostart { "автозапуск включён" } else { "автозапуск выключен" }),
+                Err(e) => log_line(&format!("автозапуск: {e}")),
+            }
+        }
         if s.voice != self.cfg.voice {
             set_voice(s.voice);
             if let Some(t) = &self.tray {
@@ -194,6 +206,11 @@ impl App {
         self.overlay.set_style(s.style);
         self.overlay.set_side(s.side);
         self.overlay.set_button_size(s.button_size);
+        if lang_changed || hotkey_changed {
+            if let Some(t) = &self.tray {
+                t.update_texts(&s.hotkey);
+            }
+        }
         if hotkey_changed
             && !self.cfg.hotkey.trim().is_empty() {
                 match win::register_hotkey(self.overlay.hwnd(), &self.cfg.hotkey, self.hotkey_id) {
@@ -201,14 +218,14 @@ impl App {
                     Err(e) => {
                         log_line(&format!("хоткей {}: {e}", self.cfg.hotkey));
                         if let Some(t) = &self.tray {
-                            t.set_tooltip(&format!("VoiceRead — хоткей не занят: {e}"));
+                            t.set_tooltip(&format!("VoiceRead — {}: {e}", i18n::tr(K::HotkeyBusy)));
                         }
                     }
                 }
             }
         s.save();
         log_line(&format!(
-            "настройки: голос={} скорость={:.2} живость={:.2} разброс_темпа={:.2} стиль={} сторона={} размер={:.0} отступ={} автоскрытие={:.0} хоткей={}",
+            "настройки: голос={} скорость={:.2} живость={:.2} разброс_темпа={:.2} стиль={} сторона={} размер={:.0} отступ={} автоскрытие={:.0} хоткей={} язык={} автозапуск={}",
             s.voice,
             s.speed,
             s.noise_scale,
@@ -218,7 +235,9 @@ impl App {
             s.button_size,
             s.button_offset,
             s.auto_hide_sec,
-            s.hotkey
+            s.hotkey,
+            s.language.config_name(),
+            s.autostart
         ));
     }
 
@@ -230,7 +249,7 @@ impl App {
     fn start_synthesis(&mut self, text: String) {
         let trimmed = text.trim().to_string();
         if trimmed.is_empty() {
-            self.flash_error("нет выделенного текста");
+            self.flash_error(i18n::tr(K::NoTextSelected));
             return;
         }
         let job = JOB.fetch_add(1, Ordering::SeqCst) + 1;
@@ -251,14 +270,14 @@ impl App {
             let result = (|| -> Result<(), String> {
                 ensure_engine(&root, threads)?;
                 let mut guard = tts_slot().lock().unwrap_or_else(|p| p.into_inner());
-                let tts = guard.as_mut().ok_or_else(|| "движок не загрузился".to_string())?;
+                let tts = guard.as_mut().ok_or_else(|| i18n::tr(K::EngineNotLoaded).to_string())?;
                 tts.set_speed(speed);
                 tts.set_noise_scale(noise_scale);
                 tts.set_noise_scale_w(noise_scale_w);
                 let rate = tts.sample_rate();
                 {
                     let audio_guard = audio_slot().lock().unwrap_or_else(|p| p.into_inner());
-                    let audio = audio_guard.as_ref().ok_or_else(|| "аудиовыход не открыт".to_string())?;
+                    let audio = audio_guard.as_ref().ok_or_else(|| i18n::tr(K::AudioNotOpen).to_string())?;
                     if JOB.load(Ordering::SeqCst) != job {
                         return Ok(());
                     }
@@ -287,7 +306,7 @@ impl App {
                     return Ok(());
                 }
                 if !any_audio {
-                    return Err("модель вернула тишину".into());
+                    return Err(i18n::tr(K::Silence).into());
                 }
                 {
                     let audio_guard = audio_slot().lock().unwrap_or_else(|p| p.into_inner());
@@ -413,7 +432,7 @@ impl App {
                     AppState::Idle => {
                         let text = self.last_copy.clone();
                         if text.trim().is_empty() {
-                            self.flash_error("нет выделенного текста");
+                            self.flash_error(i18n::tr(K::NoTextSelected));
                             return;
                         }
                         let (cx, cy) = win::cursor_pos();
@@ -458,7 +477,7 @@ impl App {
                 }
                 if text.trim().is_empty() {
                     set_state(AppState::Idle);
-                    self.flash_error("не удалось скопировать выделение");
+                    self.flash_error(i18n::tr(K::CopyFailed));
                     return;
                 }
                 self.last_copy = text.trim().to_string();
@@ -513,12 +532,12 @@ impl App {
             UiEvent::EngineReady(res) => match res {
                 Ok(()) => {
                     if let Some(t) = &self.tray {
-                        t.set_tooltip("VoiceRead — озвучка выделенного текста");
+                        t.set_tooltip(i18n::tr(K::TrayTooltip));
                     }
                 }
                 Err(e) => {
                     log_line(&format!("движок не загрузился: {e}"));
-                    win::message_box("VoiceRead — ошибка модели", &e);
+                    win::message_box(i18n::tr(K::ModelErrorTitle), &e);
                 }
             },
             UiEvent::Quit => {
@@ -533,13 +552,17 @@ pub fn run(cfg: Settings, root: PathBuf, threads: usize) {
         log_line(&format!("PANIC: {info}"));
     }));
     win::set_dpi_awareness();
+    i18n::set_language(cfg.language);
 
     if win::acquire_single_instance().is_none() {
         log_line("VoiceRead уже запущен — второй экземпляр не нужен");
-        win::message_box("VoiceRead", "VoiceRead уже запущен — ищите синий значок с динамиком в трее рядом с часами.");
+        win::message_box("VoiceRead", i18n::tr(K::AlreadyRunning));
         return;
     }
 
+    if cfg.autostart {
+        let _ = win::set_autostart(true);
+    }
     set_voice(cfg.voice);
     let (tx, rx) = std::sync::mpsc::channel::<UiEvent>();
     let _ = UI_TX.set(tx);
@@ -549,7 +572,7 @@ pub fn run(cfg: Settings, root: PathBuf, threads: usize) {
         Ok(o) => o,
         Err(e) => {
             log_line(&format!("не удалось создать окно кнопки: {e}"));
-            win::message_box("VoiceRead", &format!("Не удалось создать окно кнопки: {e}"));
+            win::message_box("VoiceRead", &format!("{}: {e}", i18n::tr(K::OverlayCreateFailed)));
             return;
         }
     };

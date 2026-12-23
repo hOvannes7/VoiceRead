@@ -5,6 +5,7 @@ use std::sync::Arc;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
+use crate::i18n::{tr, K};
 use crate::render;
 use crate::settings::Side;
 use crate::{send_ui, UiEvent};
@@ -12,13 +13,21 @@ use crate::{send_ui, UiEvent};
 pub struct Tray {
     pub icon: TrayIcon,
     _menu: Menu,
-    _speak: MenuItem,
+    speak: MenuItem,
     voice_f: CheckMenuItem,
     voice_m: CheckMenuItem,
     voice_m2: CheckMenuItem,
     side_left: CheckMenuItem,
     side_right: CheckMenuItem,
-    _quit: MenuItem,
+    quit: MenuItem,
+}
+
+fn speak_label(hotkey: &str) -> String {
+    if hotkey.trim().is_empty() {
+        tr(K::TraySpeak).to_string()
+    } else {
+        format!("{} ({})", tr(K::TraySpeak), hotkey.to_uppercase())
+    }
 }
 
 impl Tray {
@@ -36,23 +45,30 @@ impl Tray {
     pub fn set_tooltip(&self, text: &str) {
         let _ = self.icon.set_tooltip(Some(text));
     }
+
+    /// Переподписывает пункты меню и подсказку под текущий язык интерфейса.
+    pub fn update_texts(&self, hotkey: &str) {
+        self.speak.set_text(speak_label(hotkey));
+        self.voice_f.set_text(tr(K::TrayVoiceFemale));
+        self.voice_m.set_text(tr(K::TrayVoiceMale));
+        self.voice_m2.set_text(tr(K::TrayVoiceMale2));
+        self.side_left.set_text(tr(K::TraySideLeft));
+        self.side_right.set_text(tr(K::TraySideRight));
+        self.quit.set_text(tr(K::TrayQuit));
+        self.set_tooltip(tr(K::TrayTooltip));
+    }
 }
 
 pub fn create(hotkey: &str, voice: usize, side: Side) -> Result<Tray, String> {
     let menu = Menu::new();
-    let speak_label = if hotkey.trim().is_empty() {
-        "Озвучить выделенное".to_string()
-    } else {
-        format!("Озвучить выделенное ({})", hotkey.to_uppercase())
-    };
-    let speak = MenuItem::with_id("speak", &speak_label, true, None);
-    let voice_f = CheckMenuItem::with_id("voice0", "Голос: женский", true, voice == 0, None);
-    let voice_m = CheckMenuItem::with_id("voice1", "Голос: мужской", true, voice == 1, None);
-    let voice_m2 = CheckMenuItem::with_id("voice2", "Голос: мужской 2", true, voice == 2, None);
-    let side_left = CheckMenuItem::with_id("side_left", "Кнопка слева от курсора", true, side == Side::Left, None);
-    let side_right = CheckMenuItem::with_id("side_right", "Кнопка справа от курсора", true, side == Side::Right, None);
-    let settings = MenuItem::with_id("settings", "Настройки…", true, None);
-    let quit = MenuItem::with_id("quit", "Выход", true, None);
+    let speak = MenuItem::with_id("speak", speak_label(hotkey), true, None);
+    let voice_f = CheckMenuItem::with_id("voice0", tr(K::TrayVoiceFemale), true, voice == 0, None);
+    let voice_m = CheckMenuItem::with_id("voice1", tr(K::TrayVoiceMale), true, voice == 1, None);
+    let voice_m2 = CheckMenuItem::with_id("voice2", tr(K::TrayVoiceMale2), true, voice == 2, None);
+    let side_left = CheckMenuItem::with_id("side_left", tr(K::TraySideLeft), true, side == Side::Left, None);
+    let side_right = CheckMenuItem::with_id("side_right", tr(K::TraySideRight), true, side == Side::Right, None);
+    let settings = MenuItem::with_id("settings", tr(K::TraySettings), true, None);
+    let quit = MenuItem::with_id("quit", tr(K::TrayQuit), true, None);
     menu.append_items(&[
         &speak,
         &settings,
@@ -74,7 +90,7 @@ pub fn create(hotkey: &str, voice: usize, side: Side) -> Result<Tray, String> {
         .with_id("VoiceRead")
         .with_menu(Box::new(menu.clone()))
         .with_menu_on_left_click(false)
-        .with_tooltip("VoiceRead — озвучка выделенного текста")
+        .with_tooltip(tr(K::TrayTooltip))
         .with_icon(icon)
         .build()
         .map_err(|e| format!("иконка в трее: {e}"))?;
@@ -105,12 +121,12 @@ pub fn create(hotkey: &str, voice: usize, side: Side) -> Result<Tray, String> {
     Ok(Tray {
         icon: tray,
         _menu: menu,
-        _speak: speak,
+        speak,
         voice_f,
         voice_m,
         voice_m2,
         side_left,
         side_right,
-        _quit: quit,
+        quit,
     })
 }

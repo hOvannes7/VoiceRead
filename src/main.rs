@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod gui;
+mod i18n;
 mod overlay;
 mod render;
 mod settings;
@@ -338,11 +339,13 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() <= 1 {
         let cfg = settings::Settings::load();
+        i18n::set_language(cfg.language);
         match find_root(None) {
             Ok(root) => gui::run(cfg, root, 4),
             Err(e) => {
                 log_line(&format!("{e:#}"));
-                win::message_box("VoiceRead — ошибка", &format!("{e:#}"));
+                let title = format!("VoiceRead — {}", i18n::tr(i18n::K::ErrorTitle));
+                win::message_box(&title, &format!("{e:#}"));
             }
         }
         return;

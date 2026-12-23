@@ -21,6 +21,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
+use crate::i18n::{self, Lang, K, tr};
 use crate::render::{self, Style};
 use crate::settings::{Settings, Side};
 use crate::{log_line, send_ui, UiEvent};
@@ -48,15 +49,40 @@ const SLIDER_W: f32 = CW - 2.0 * PADX - 16.0;
 const WM_MOUSELEAVE_: u32 = 0x02A3;
 const WM_DPICHANGED_: u32 = 0x02E0;
 
-const CHIPS: [(f64, &str); 4] = [(2.0, "2 с"), (5.0, "5 с"), (10.0, "10 с"), (0.0, "Не скрывать")];
-const VOICES: [&str; 3] = ["Женский (voice_1)", "Мужской (voice_2)", "Мужской 2 (voice_3)"];
+const CHIPS: [(f64, K); 4] = [(2.0, K::Chip2s), (5.0, K::Chip5s), (10.0, K::Chip10s), (0.0, K::ChipNever)];
 const HOTKEYS: [&str; 5] = ["ctrl+alt+s", "ctrl+shift+s", "ctrl+alt+q", "ctrl+shift+q", ""];
-const NAV: [&str; 3] = ["Озвучка", "Кнопка", "Управление"];
-const NAV_SUB: [&str; 3] = [
-    "Голос, скорость речи и скрытие кнопки",
-    "Плавающая кнопка рядом с курсором",
-    "Горячая клавиша и сведения о программе",
-];
+const PAGES: usize = 4;
+const VOICE_COUNT: usize = 3;
+
+fn nav_label(i: usize) -> &'static str {
+    tr(match i {
+        0 => K::NavVoice,
+        1 => K::NavButton,
+        2 => K::NavControls,
+        _ => K::NavGeneral,
+    })
+}
+
+fn nav_sub(i: usize) -> &'static str {
+    tr(match i {
+        0 => K::NavVoiceSub,
+        1 => K::NavButtonSub,
+        2 => K::NavControlsSub,
+        _ => K::NavGeneralSub,
+    })
+}
+
+fn voice_title(i: usize) -> &'static str {
+    tr(match i {
+        0 => K::VoiceFemale,
+        1 => K::VoiceMale,
+        _ => K::VoiceMale2,
+    })
+}
+
+fn chip_label(i: usize) -> &'static str {
+    tr(CHIPS[i].1)
+}
 
 type Rect4 = (f32, f32, f32, f32);
 
@@ -110,6 +136,8 @@ enum Id {
     Num(Field),
     Chip(usize),
     Hotkey,
+    Language,
+    Autostart,
     Reset,
     Done,
 }
@@ -258,7 +286,7 @@ fn drag_slider(ui: &mut Ui, id: Id, x: f32) {
 
 fn hotkey_title(hotkey: &str) -> String {
     if hotkey.trim().is_empty() {
-        return "Не назначена".into();
+        return tr(K::HotkeyNotSet).into();
     }
     let parts: Vec<String> = hotkey
         .split('+')
@@ -282,10 +310,15 @@ fn hotkey_choices(current: &str) -> Vec<String> {
 fn activate(ui: &mut Ui, id: Id) -> Action {
     let anchor = ui.regions.iter().find(|r| r.id == id).map_or((0.0, 0.0), |r| (r.rect.0, r.rect.1 + r.rect.3 + 2.0));
     match id {
-        Id::Nav(p) => ui.page = p,
+        Id::Nav(p) => ui.page = p.min(PAGES - 1),
         Id::Voice => {
-            let items = VOICES.iter().map(|s| s.to_string()).collect();
-            return Action::Menu { id, items, current: (ui.settings.voice as usize).min(VOICES.len() - 1), anchor };
+            let items = (0..VOICE_COUNT).map(|i| voice_title(i).to_string()).collect();
+            return Action::Menu {
+                id,
+                items,
+                current: (ui.settings.voice as usize).min(VOICE_COUNT - 1),
+                anchor,
+            };
         }
         Id::Hotkey => {
             let list = hotkey_choices(&ui.settings.hotkey);
@@ -293,13 +326,19 @@ fn activate(ui: &mut Ui, id: Id) -> Action {
             let items = list.iter().map(|h| hotkey_title(h)).collect();
             return Action::Menu { id, items, current, anchor };
         }
+        Id::Language => {
+            let items = Lang::ALL.iter().map(|l| l.title().to_string()).collect();
+            let current = Lang::ALL.iter().position(|l| *l == ui.settings.language).unwrap_or(0);
+            return Action::Menu { id, items, current, anchor };
+        }
+        Id::Autostart => update(ui, |s| s.autostart = !s.autostart),
         Id::Style(style) => update(ui, |s| s.style = style),
         Id::Side(side) => update(ui, |s| s.side = side),
         Id::Chip(i) => update(ui, |s| s.auto_hide_sec = CHIPS[i].0),
         Id::Num(field) => begin_edit(ui, field),
         Id::Reset => {
             ui.edit = None;
-            update(ui, |s| *s = Settings { hotkey: s.hotkey.clone(), ..Settings::default() });
+            update(ui, |s| *s = Settings { hotkey: s.hotkey.clone(), language: s.language, ..Settings::default() });
         }
         Id::Done => return Action::Close,
         Id::Speed | Id::Noise | Id::NoiseW => {}
@@ -309,7 +348,13 @@ fn activate(ui: &mut Ui, id: Id) -> Action {
 
 fn choose(ui: &mut Ui, id: Id, index: usize) {
     match id {
-        Id::Voice => update(ui, |s| s.voice = (index as u16).min(VOICES.len() as u16 - 1)),
+        Id::Voice => update(ui, |s| s.voice = (index as u16).min(VOICE_COUNT as u16 - 1)),
+        Id::Language => {
+            if let Some(lang) = Lang::ALL.get(index).copied() {
+                update(ui, |s| s.language = lang);
+                i18n::set_language(lang);
+            }
+        }
         Id::Hotkey => {
             if let Some(h) = hotkey_choices(&ui.settings.hotkey).get(index) {
                 let h = h.clone();
@@ -405,11 +450,12 @@ fn outer_size(dpi: u32) -> (i32, i32) {
 }
 
 fn run_window(initial: Settings) -> Result<(), String> {
+    i18n::set_language(initial.language);
     UI.with(|u| *u.borrow_mut() = Some(Ui::new(initial)));
     unsafe {
         let hinstance = GetModuleHandleW(null());
         let class_name: Vec<u16> = "VoiceReadSettings\0".encode_utf16().collect();
-        let title: Vec<u16> = "VoiceRead — настройки\0".encode_utf16().collect();
+        let title: Vec<u16> = tr(K::WindowTitle).encode_utf16().chain(Some(0)).collect();
         let mut wc: WNDCLASSEXW = std::mem::zeroed();
         wc.cbSize = std::mem::size_of::<WNDCLASSEXW>() as u32;
         wc.lpfnWndProc = Some(wndproc);
@@ -499,6 +545,8 @@ unsafe fn perform(hwnd: HWND, action: Action) {
             }
         }
     }
+    let title: Vec<u16> = tr(K::WindowTitle).encode_utf16().chain(Some(0)).collect();
+    SetWindowTextW(hwnd, title.as_ptr());
     redraw(hwnd);
 }
 
@@ -663,10 +711,13 @@ mod tests {
                 eprintln!("PNG: {}", path.display());
             });
         };
+        let en = std::env::var("VOICEREAD_TEST_LANG").as_deref() == Ok("en");
+        i18n::set_language(if en { Lang::En } else { Lang::Ru });
+        let suffix = if en { "-en" } else { "" };
         let mut ui = Ui::new(Settings::default());
-        for page in 0..3 {
+        for page in 0..PAGES {
             ui.page = page;
-            save(&mut ui, &format!("page{page}"));
+            save(&mut ui, &format!("page{page}{suffix}"));
         }
         // состояния: фокус с клавиатуры, ввод в поле, наведение, другой стиль
         ui.page = 1;
@@ -749,6 +800,22 @@ mod tests {
         activate(&mut ui, Id::Reset);
         assert_eq!(ui.settings.speed, 1.0);
         assert_eq!(ui.settings.hotkey, "ctrl+alt+f9");
+    }
+
+    #[test]
+    fn general_page_and_localization() {
+        let mut ui = Ui::new(Settings::default());
+        ui.page = PAGES - 1;
+        let mut pix = Pixmap::new(875, 813).unwrap();
+        draw_ui(&mut pix, &mut ui, 1.25);
+        activate(&mut ui, Id::Autostart);
+        assert!(ui.settings.autostart);
+        activate(&mut ui, Id::Autostart);
+        assert!(!ui.settings.autostart);
+        assert_eq!(Lang::from_config("en"), Lang::En);
+        assert_eq!(Lang::Ru.config_name(), "ru");
+        assert_eq!(crate::i18n::tr_for(Lang::En, K::NavGeneral), "General");
+        assert_eq!(crate::i18n::tr_for(Lang::Ru, K::NavGeneral), "Общее");
     }
 
     #[test]

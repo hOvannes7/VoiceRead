@@ -295,7 +295,7 @@ pub(super) fn draw_ui(pix: &mut Pixmap, ui: &mut Ui, k: f32) -> Vec<TextItem> {
     render::draw_app_badge(c.pix, 35.0 * k, 35.0 * k, 30.0 * k);
     c.text("VoiceRead", (58.0, 20.0, 110.0, 30.0), Ts::Semi, T_MAIN, Align::Left);
 
-    for (i, label) in NAV.iter().enumerate() {
+    for i in 0..PAGES {
         let rc = (8.0, 76.0 + 40.0 * i as f32, SIDEBAR - 16.0, 36.0);
         let st = state(ui, Id::Nav(i), rc);
         let active = ui.page == i;
@@ -309,16 +309,17 @@ pub(super) fn draw_ui(pix: &mut Pixmap, ui: &mut Ui, k: f32) -> Vec<TextItem> {
             focus_ring(&mut c, rc, 8.0);
         }
         let (ts, color) = if active { (Ts::Semi, C_ACCENT) } else { (Ts::Body, T_BODY) };
-        c.text(*label, (rc.0 + 14.0, rc.1, rc.2 - 18.0, rc.3), ts, color, Align::Left);
+        c.text(nav_label(i), (rc.0 + 14.0, rc.1, rc.2 - 18.0, rc.3), ts, color, Align::Left);
     }
 
-    c.text(NAV[ui.page], (CX, 22.0, CW, 30.0), Ts::Title, T_MAIN, Align::Left);
-    c.text(NAV_SUB[ui.page], (CX, 54.0, CW, 20.0), Ts::Body, T_MUTED, Align::Left);
+    c.text(nav_label(ui.page), (CX, 22.0, CW, 30.0), Ts::Title, T_MAIN, Align::Left);
+    c.text(nav_sub(ui.page), (CX, 54.0, CW, 20.0), Ts::Body, T_MUTED, Align::Left);
 
     match ui.page {
         0 => page_voice(&mut c, ui),
         1 => page_button(&mut c, ui),
-        _ => page_control(&mut c, ui),
+        2 => page_control(&mut c, ui),
+        _ => page_general(&mut c, ui),
     }
 
     // нижняя панель: обе кнопки справа, как «Отмена» и «Сохранить»
@@ -332,14 +333,14 @@ pub(super) fn draw_ui(pix: &mut Pixmap, ui: &mut Ui, k: f32) -> Vec<TextItem> {
     if st.focus {
         focus_ring(&mut c, reset, 8.0);
     }
-    c.text("Сбросить", reset, Ts::Semi, T_MAIN, Align::Center);
+    c.text(tr(K::Reset), reset, Ts::Semi, T_MAIN, Align::Center);
 
     let st = state(ui, Id::Done, done);
     c.fill(done, 8.0, if st.down { C_ACCENT_DOWN } else if st.hot { C_ACCENT_HOVER } else { C_ACCENT });
     if st.focus {
         c.frame((done.0 + 2.0, done.1 + 2.0, done.2 - 4.0, done.3 - 4.0), 6.0, 1.6, C_WHITE);
     }
-    c.text("Готово", done, Ts::Semi, C_WHITE, Align::Center);
+    c.text(tr(K::Done), done, Ts::Semi, C_WHITE, Align::Center);
 
     c.texts
 }
@@ -347,37 +348,37 @@ pub(super) fn draw_ui(pix: &mut Pixmap, ui: &mut Ui, k: f32) -> Vec<TextItem> {
 fn page_voice(c: &mut Canvas, ui: &mut Ui) {
     let lw = CW - 2.0 * PADX;
     c.card(CARD_Y, 328.0);
-    c.text("Голос", (CX + PADX, CARD_Y + 16.0, lw, 18.0), Ts::Semi, T_MAIN, Align::Left);
-    let voice = VOICES[(ui.settings.voice as usize).min(VOICES.len() - 1)];
+    c.text(tr(K::Voice), (CX + PADX, CARD_Y + 16.0, lw, 18.0), Ts::Semi, T_MAIN, Align::Left);
+    let voice = voice_title((ui.settings.voice as usize).min(VOICE_COUNT - 1));
     select(c, ui, Id::Voice, (CX + PADX, CARD_Y + 38.0, lw, FIELD_H), voice);
     c.hline(CX + PADX, CARD_Y + 84.0, lw);
     let vx = CX + CW - PADX - 80.0;
 
-    c.row(CARD_Y + 96.0, "Скорость речи", "От 0,5× (медленнее) до 2,0× (быстрее)", 340.0);
-    let value = format!("{:.2}×", ui.settings.speed).replace('.', ",");
+    c.row(CARD_Y + 96.0, tr(K::SpeedTitle), tr(K::SpeedDesc), 340.0);
+    let value = format!("{}×", fmt_num(ui.settings.speed, 2));
     c.text(value, (vx, CARD_Y + 104.0, 80.0, 20.0), Ts::Semi, T_MAIN, Align::Right);
     slider(c, ui, Id::Speed, CARD_Y + 152.0, ((ui.settings.speed - 0.5) / 1.5).clamp(0.0, 1.0));
 
-    c.row(CARD_Y + 172.0, "Живость голоса", "Тембр и интонация; 0 — ровно и механично", 340.0);
-    let value = format!("{:.2}", ui.settings.noise_scale).replace('.', ",");
+    c.row(CARD_Y + 172.0, tr(K::LivelinessTitle), tr(K::LivelinessDesc), 340.0);
+    let value = fmt_num(ui.settings.noise_scale, 2);
     c.text(value, (vx, CARD_Y + 180.0, 80.0, 20.0), Ts::Semi, T_MAIN, Align::Right);
     slider(c, ui, Id::Noise, CARD_Y + 228.0, ui.settings.noise_scale.clamp(0.0, 1.0));
 
-    c.row(CARD_Y + 248.0, "Разброс темпа", "Неравномерность длительности; 0 — ровный темп", 340.0);
-    let value = format!("{:.2}", ui.settings.noise_scale_w).replace('.', ",");
+    c.row(CARD_Y + 248.0, tr(K::TempoTitle), tr(K::TempoDesc), 340.0);
+    let value = fmt_num(ui.settings.noise_scale_w, 2);
     c.text(value, (vx, CARD_Y + 256.0, 80.0, 20.0), Ts::Semi, T_MAIN, Align::Right);
     slider(c, ui, Id::NoiseW, CARD_Y + 304.0, ui.settings.noise_scale_w.clamp(0.0, 1.0));
 
     let y = CARD_Y + 340.0;
     c.card(y, 126.0);
-    c.row(y + 16.0, "Скрывать кнопку через", "0 — не скрывать", 250.0);
-    number(c, ui, Field::Hide, y + 19.0, "сек");
+    c.row(y + 16.0, tr(K::HideTitle), tr(K::HideDesc), 250.0);
+    number(c, ui, Field::Hide, y + 19.0, tr(K::UnitSec));
     c.hline(CX + PADX, y + 66.0, lw);
     let mut x = CX + PADX;
-    for (i, (sec, label)) in CHIPS.iter().enumerate() {
+    for (i, (sec, _)) in CHIPS.iter().enumerate() {
         let w = if *sec == 0.0 { 112.0 } else { 64.0 };
         let selected = (ui.settings.auto_hide_sec - sec).abs() < 0.01;
-        chip(c, ui, Id::Chip(i), (x, y + 78.0, w, 34.0), label, selected);
+        chip(c, ui, Id::Chip(i), (x, y + 78.0, w, 34.0), chip_label(i), selected);
         x += w + 8.0;
     }
 }
@@ -385,7 +386,7 @@ fn page_voice(c: &mut Canvas, ui: &mut Ui) {
 fn page_button(c: &mut Canvas, ui: &mut Ui) {
     let lw = CW - 2.0 * PADX;
     c.card(CARD_Y, 144.0);
-    c.row(CARD_Y + 10.0, "Стиль кнопки", "Как выглядит кнопка рядом с курсором", lw);
+    c.row(CARD_Y + 10.0, tr(K::StyleTitle), tr(K::StyleDesc), lw);
     let tw = (lw - 20.0) / 3.0;
     for (i, style) in Style::ALL.into_iter().enumerate() {
         let rc = (CX + PADX + i as f32 * (tw + 10.0), CARD_Y + 50.0, tw, 84.0);
@@ -394,7 +395,7 @@ fn page_button(c: &mut Canvas, ui: &mut Ui) {
 
     let y = CARD_Y + 156.0;
     c.card(y, 186.0);
-    c.row(y + 14.0, "Сторона кнопки", "Слева — не мешает кнопке VoiceType", 240.0);
+    c.row(y + 14.0, tr(K::SideTitle), tr(K::SideDesc), 240.0);
     let right = CX + CW - PADX;
     for (i, side) in [Side::Left, Side::Right].into_iter().enumerate() {
         let rc = (right - 176.0 + i as f32 * 92.0, y + 17.0, 84.0, 34.0);
@@ -402,8 +403,8 @@ fn page_button(c: &mut Canvas, ui: &mut Ui) {
     }
     c.hline(CX + PADX, y + 66.0, lw);
     let rows = [
-        (Field::Size, "Размер кнопки", "Диаметр при масштабе 100%, от 36 до 80"),
-        (Field::Offset, "Отступ от курсора", "Расстояние от курсора, от 0 до 30"),
+        (Field::Size, tr(K::SizeTitle), tr(K::SizeDesc)),
+        (Field::Offset, tr(K::OffsetTitle), tr(K::OffsetDesc)),
     ];
     for (j, (field, title, desc)) in rows.into_iter().enumerate() {
         let base = y + 74.0 + 52.0 * j as f32;
@@ -415,18 +416,18 @@ fn page_button(c: &mut Canvas, ui: &mut Ui) {
 fn page_control(c: &mut Canvas, ui: &mut Ui) {
     let lw = CW - 2.0 * PADX;
     c.card(CARD_Y, 84.0);
-    c.text("Горячая клавиша", (CX + PADX, CARD_Y + 16.0, 200.0, 18.0), Ts::Semi, T_MAIN, Align::Left);
+    c.text(tr(K::HotkeyTitle), (CX + PADX, CARD_Y + 16.0, 200.0, 18.0), Ts::Semi, T_MAIN, Align::Left);
     let value = hotkey_title(&ui.settings.hotkey);
     select(c, ui, Id::Hotkey, (CX + PADX, CARD_Y + 38.0, 200.0, FIELD_H), &value);
     c.text(
-        "Выберите сочетание из списка.\nОно работает в любом окне.",
+        tr(K::HotkeyDesc),
         (CX + PADX + 214.0, CARD_Y + 36.0, lw - 214.0, 36.0),
         Ts::Small,
         T_MUTED,
         Align::Wrap,
     );
     c.text(
-        "Выделите текст и нажмите горячую клавишу — VoiceRead его озвучит.",
+        tr(K::HotkeyHint),
         (CX, CARD_Y + 96.0, CW, 20.0),
         Ts::Small,
         T_MUTED,
@@ -435,20 +436,65 @@ fn page_control(c: &mut Canvas, ui: &mut Ui) {
 
     let y = CARD_Y + 136.0;
     c.card(y, 224.0);
-    let version = concat!("VoiceRead ", env!("CARGO_PKG_VERSION"));
-    let rows = [
-        (version, "Локальная озвучка выделенного текста"),
-        ("Модель", "GigaEdge TTS, 3 голоса, 24 кГц, офлайн"),
-        ("Чтение текста", "Числа, даты, деньги, латиница, вопросы с интонацией"),
-        ("Файл настроек", "%LOCALAPPDATA%\\VoiceRead\\settings.txt"),
+    let version = format!("VoiceRead {}", env!("CARGO_PKG_VERSION"));
+    let rows: [(String, &'static str); 4] = [
+        (version, tr(K::AboutTagline)),
+        (tr(K::AboutModel).to_string(), tr(K::AboutModelDesc)),
+        (tr(K::AboutReading).to_string(), tr(K::AboutReadingDesc)),
+        (tr(K::AboutSettingsFile).to_string(), "%LOCALAPPDATA%\\VoiceRead\\settings.txt"),
     ];
     for (i, (title, desc)) in rows.into_iter().enumerate() {
         let base = y + 8.0 + 52.0 * i as f32;
         if i > 0 {
             c.hline(CX + PADX, base, lw);
         }
-        c.row(base + 8.0, title, desc, lw);
+        c.row(base + 8.0, &title, desc, lw);
     }
+}
+
+fn page_general(c: &mut Canvas, ui: &mut Ui) {
+    let lw = CW - 2.0 * PADX;
+    c.card(CARD_Y, 86.0);
+    let sel_w = 180.0;
+    c.row(CARD_Y + 16.0, tr(K::LangTitle), tr(K::LangDesc), lw - sel_w - 20.0);
+    let lang = ui.settings.language.title();
+    select(c, ui, Id::Language, (CX + CW - PADX - sel_w, CARD_Y + 26.0, sel_w, FIELD_H), lang);
+
+    let y = CARD_Y + 98.0;
+    c.card(y, 86.0);
+    c.row(y + 16.0, tr(K::AutostartTitle), tr(K::AutostartDesc), lw - 70.0);
+    toggle(c, ui, Id::Autostart, (CX + CW - PADX - 44.0, y + 31.0, 44.0, 24.0), ui.settings.autostart);
+
+    c.text(tr(K::GeneralHint), (CX, y + 102.0, lw, 20.0), Ts::Small, T_MUTED, Align::Left);
+}
+
+/// Переключатель: выключен — серый трек, включён — синий.
+fn toggle(c: &mut Canvas, ui: &mut Ui, id: Id, rc: Rect4, on: bool) {
+    let st = state(ui, id, rc);
+    let (x, y, w, h) = rc;
+    let r = h / 2.0;
+    if st.focus {
+        focus_ring(c, (x - 2.0, y - 2.0, w + 4.0, h + 4.0), r + 2.0);
+    }
+    let track = if on {
+        if st.hot { C_ACCENT_HOVER } else { C_ACCENT }
+    } else if st.hot {
+        [190.0, 200.0, 214.0]
+    } else {
+        C_TRACK_OFF
+    };
+    c.fill(rc, r, track);
+    let kr = r - 2.5;
+    let kx = if on { x + w - r } else { x + r };
+    let ky = y + r;
+    c.circle(kx, ky + 0.8, kr, [15.0, 23.0, 42.0], 40.0);
+    c.circle(kx, ky, kr - 0.5, C_WHITE, 255.0);
+}
+
+/// Число с запятой или точкой в зависимости от языка интерфейса.
+fn fmt_num(v: f32, dec: usize) -> String {
+    let s = format!("{:.*}", dec, v);
+    if i18n::current() == Lang::Ru { s.replace('.', ",") } else { s }
 }
 
 // ----------------------------------------------------------------------------- GDI: кадр с текстом

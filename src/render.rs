@@ -41,11 +41,11 @@ impl Style {
         }
     }
     pub fn title(self) -> &'static str {
-        match self {
-            Style::Classic => "Классика",
-            Style::Glass => "Стекло",
-            Style::Green => "Зелёный",
-        }
+        crate::i18n::tr(match self {
+            Style::Classic => crate::i18n::K::StyleClassic,
+            Style::Glass => crate::i18n::K::StyleGlass,
+            Style::Green => crate::i18n::K::StyleGreen,
+        })
     }
     pub const ALL: [Style; 3] = [Style::Classic, Style::Glass, Style::Green];
 }

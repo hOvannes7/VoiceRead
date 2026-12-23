@@ -458,3 +458,33 @@ pub fn message_box(title: &str, text: &str) {
         MessageBoxW(std::ptr::null_mut(), b.as_ptr(), t.as_ptr(), MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
     }
 }
+// ---------------- автозапуск с Windows ----------------
+
+/// Включает или выключает автозапуск: ключ `VoiceRead` в HKCU\...\CurrentVersion\Run.
+pub fn set_autostart(enable: bool) -> Result<(), String> {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let (key, _) = hkcu
+        .create_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Run")
+        .map_err(|e| format!("registry: {e}"))?;
+    if enable {
+        let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
+        let val = format!("\"{}\"", exe.display());
+        key.set_value("VoiceRead", &val).map_err(|e| format!("registry set: {e}"))?;
+    } else {
+        let _ = key.delete_value("VoiceRead");
+    }
+    Ok(())
+}
+
+/// Есть ли запись автозапуска VoiceRead в реестре.
+pub fn autostart_enabled() -> bool {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+    use winreg::RegKey;
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    hkcu.open_subkey_with_flags("Software\\Microsoft\\Windows\\CurrentVersion\\Run", KEY_READ)
+        .and_then(|k| k.get_value::<String, _>("VoiceRead"))
+        .map(|v| !v.trim().is_empty())
+        .unwrap_or(false)
+}
