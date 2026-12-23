@@ -53,16 +53,16 @@
 | <img src="docs/images/settings-voice.png" width="420" alt="Раздел «Озвучка»"> | <img src="docs/images/settings-button.png" width="420" alt="Раздел «Кнопка»"> |
 | Голос, скорость, живость голоса, разброс темпа, автоскрытие | Стиль, сторона, размер, отступ и горячая клавиша |
 
-| Общее |
-|:---:|
-| <img src="docs/images/settings-general.png" width="420" alt="Раздел «Общее»"> |
-| Язык интерфейса (Русский / English), запуск вместе с Windows, сведения о программе |
+| Общее | English UI |
+|:---:|:---:|
+| <img src="docs/images/settings-general.png" width="420" alt="Раздел «Общее»"> | <img src="docs/images/settings-general-en.png" width="420" alt="General settings in English"> |
+| Язык интерфейса, запуск вместе с Windows, сведения о программе | Язык переключается на лету |
+
+## Дизайн кнопки
 
 <p align="center">
 <img src="docs/images/button-styles.png" width="420" alt="Три дизайна кнопки: Классика, Стекло, Зелёный">
 </p>
-
-## Дизайн кнопки
 
 <img src="docs/images/button-wave.png" width="620" alt="Капсула со «стоп» и волной уровня громкости в трёх стилях">
 
