@@ -18,6 +18,7 @@ const C_ACCENT_SOFT: Rgb = [232.0, 240.0, 254.0];
 const C_HOVER: Rgb = [241.0, 243.0, 246.0];
 const C_DOWN: Rgb = [229.0, 231.0, 235.0];
 const C_TRACK_OFF: Rgb = [203.0, 213.0, 225.0];
+const C_TRACK_OFF_HOVER: Rgb = [176.0, 189.0, 206.0];
 const C_SELECTION: Rgb = [191.0, 213.0, 254.0];
 const T_MAIN: Rgb = [17.0, 24.0, 39.0];
 const T_BODY: Rgb = [55.0, 65.0, 81.0];
@@ -454,41 +455,57 @@ fn page_control(c: &mut Canvas, ui: &mut Ui) {
 
 fn page_general(c: &mut Canvas, ui: &mut Ui) {
     let lw = CW - 2.0 * PADX;
-    c.card(CARD_Y, 86.0);
-    let sel_w = 180.0;
-    c.row(CARD_Y + 16.0, tr(K::LangTitle), tr(K::LangDesc), lw - sel_w - 20.0);
+    // как в VoiceType: карточка 60, поле 230×30 прижато вправо
+    c.card(CARD_Y, 60.0);
+    c.row(CARD_Y + 10.0, tr(K::LangTitle), tr(K::LangDesc), 230.0);
     let lang = ui.settings.language.title();
-    select(c, ui, Id::Language, (CX + CW - PADX - sel_w, CARD_Y + 26.0, sel_w, FIELD_H), lang);
+    select(c, ui, Id::Language, (CX + CW - PADX - 230.0, CARD_Y + 15.0, 230.0, FIELD_H), lang);
 
-    let y = CARD_Y + 98.0;
-    c.card(y, 86.0);
-    c.row(y + 16.0, tr(K::AutostartTitle), tr(K::AutostartDesc), lw - 70.0);
-    toggle(c, ui, Id::Autostart, (CX + CW - PADX - 44.0, y + 31.0, 44.0, 24.0), ui.settings.autostart);
+    // карточка переключателя: 8 + 52 + 8, как `switch_rect` в VoiceType
+    let y = CARD_Y + 74.0;
+    c.card(y, 68.0);
+    switch_row(
+        c,
+        ui,
+        Id::Autostart,
+        (CX + 1.0, y + 8.0, CW - 2.0, 52.0),
+        tr(K::AutostartTitle),
+        tr(K::AutostartDesc),
+        ui.settings.autostart,
+    );
 
-    c.text(tr(K::GeneralHint), (CX, y + 102.0, lw, 20.0), Ts::Small, T_MUTED, Align::Left);
+    c.text(tr(K::GeneralHint), (CX, y + 84.0, lw, 20.0), Ts::Small, T_MUTED, Align::Left);
 }
 
-/// Переключатель: выключен — серый трек, включён — синий.
-fn toggle(c: &mut Canvas, ui: &mut Ui, id: Id, rc: Rect4, on: bool) {
+/// Строка-переключатель, как `ItemKind::Switch` в VoiceType: кликабельна и подсвечивается
+/// (`C_HOVER`, радиус 8) при наведении на всю строку; тумблер 40×22 прижат к правому краю.
+fn switch_row(c: &mut Canvas, ui: &mut Ui, id: Id, rc: Rect4, title: &str, desc: &str, on: bool) {
     let st = state(ui, id, rc);
-    let (x, y, w, h) = rc;
-    let r = h / 2.0;
-    if st.focus {
-        focus_ring(c, (x - 2.0, y - 2.0, w + 4.0, h + 4.0), r + 2.0);
+    if st.hot {
+        c.fill(rc, 8.0, C_HOVER);
     }
-    let track = if on {
-        if st.hot { C_ACCENT_HOVER } else { C_ACCENT }
-    } else if st.hot {
-        [190.0, 200.0, 214.0]
-    } else {
-        C_TRACK_OFF
+    if st.focus {
+        focus_ring(c, rc, 8.0);
+    }
+    let (x, y, w, h) = rc;
+    let text_w = w - PADX * 2.0 - 40.0 - 16.0;
+    c.text(title, (x + PADX, y + 9.0, text_w, 18.0), Ts::Semi, T_MAIN, Align::Left);
+    c.text(desc, (x + PADX, y + 27.0, text_w, 17.0), Ts::Small, T_MUTED, Align::Left);
+
+    let (tw, th) = (40.0, 22.0);
+    let tx = x + w - PADX - tw;
+    let ty = y + (h - th) / 2.0;
+    let track = match (on, st.hot) {
+        (true, true) => C_ACCENT_HOVER,
+        (true, false) => C_ACCENT,
+        (false, true) => C_TRACK_OFF_HOVER,
+        (false, false) => C_TRACK_OFF,
     };
-    c.fill(rc, r, track);
-    let kr = r - 2.5;
-    let kx = if on { x + w - r } else { x + r };
-    let ky = y + r;
-    c.circle(kx, ky + 0.8, kr, [15.0, 23.0, 42.0], 40.0);
-    c.circle(kx, ky, kr - 0.5, C_WHITE, 255.0);
+    c.fill((tx, ty, tw, th), th / 2.0, track);
+    let kr = th / 2.0 - 3.0;
+    let kx = if on { tx + tw - th / 2.0 } else { tx + th / 2.0 };
+    c.circle(kx, ty + th / 2.0 + 0.6, kr, [15.0, 23.0, 42.0], 40.0);
+    c.circle(kx, ty + th / 2.0, kr, C_WHITE, 255.0);
 }
 
 /// Число с запятой или точкой в зависимости от языка интерфейса.

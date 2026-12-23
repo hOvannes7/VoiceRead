@@ -802,6 +802,29 @@ mod tests {
         assert_eq!(ui.settings.hotkey, "ctrl+alt+f9");
     }
 
+    /// Строка переключателя кликабельна и подсвечивается целиком, как в VoiceType.
+    #[test]
+    fn switch_row_covers_whole_row() {
+        let mut ui = Ui::new(Settings::default());
+        ui.page = PAGES - 1;
+        let mut pix = Pixmap::new(875, 813).unwrap();
+        draw_ui(&mut pix, &mut ui, 1.25);
+        let row = ui.regions.iter().find(|r| r.id == Id::Autostart).expect("region").rect;
+        assert_eq!(row, (CX + 1.0, CARD_Y + 74.0 + 8.0, CW - 2.0, 52.0));
+        // попадание по тексту слева, а не только по тумблеру
+        assert_eq!(hit_test(&ui, CX + PADX + 5.0, row.1 + 10.0), Some(Id::Autostart));
+        // наведение на строку даёт подсветку (пиксель внутри строки меняет цвет)
+        let bg = pix.clone();
+        ui.hover = Some(Id::Autostart);
+        draw_ui(&mut pix, &mut ui, 1.25);
+        let px = |p: &Pixmap, x: u32, y: u32| {
+            let i = ((y * p.width() + x) * 4) as usize;
+            [p.data()[i], p.data()[i + 1], p.data()[i + 2]]
+        };
+        let (x, y) = (((CX + 1.0 + 4.0) * 1.25) as u32, ((row.1 + 4.0) * 1.25) as u32);
+        assert_ne!(px(&bg, x, y), px(&pix, x, y));
+    }
+
     #[test]
     fn general_page_and_localization() {
         let mut ui = Ui::new(Settings::default());
