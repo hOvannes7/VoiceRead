@@ -48,23 +48,45 @@
 
 ## Скриншоты
 
-| Озвучка | Кнопка |
-|:---:|:---:|
-| <img src="docs/images/settings-voice.png" width="420" alt="Раздел «Озвучка»"> | <img src="docs/images/settings-button.png" width="420" alt="Раздел «Кнопка»"> |
-| Голос, скорость, живость голоса, разброс темпа, автоскрытие | Стиль, сторона, размер, отступ и горячая клавиша |
+<table width="100%" align="center">
+  <tr>
+    <td align="center" width="50%"><b>Озвучка</b></td>
+    <td align="center" width="50%"><b>Кнопка</b></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/settings-voice.png" width="420" alt="Раздел «Озвучка»"></td>
+    <td align="center" width="50%"><img src="docs/images/settings-button.png" width="420" alt="Раздел «Кнопка»"></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">Голос, скорость, живость голоса, разброс темпа, автоскрытие</td>
+    <td align="center" width="50%">Стиль, сторона, размер, отступ и горячая клавиша</td>
+  </tr>
+</table>
 
-| Общее | English UI |
-|:---:|:---:|
-| <img src="docs/images/settings-general.png" width="420" alt="Раздел «Общее»"> | <img src="docs/images/settings-general-en.png" width="420" alt="General settings in English"> |
-| Язык интерфейса, запуск вместе с Windows, сведения о программе | Язык переключается на лету |
+<table width="100%" align="center">
+  <tr>
+    <td align="center" width="50%"><b>Общее</b></td>
+    <td align="center" width="50%"><b>English UI</b></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/settings-general.png" width="420" alt="Раздел «Общее»"></td>
+    <td align="center" width="50%"><img src="docs/images/settings-general-en.png" width="420" alt="General settings in English"></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">Язык интерфейса, запуск вместе с Windows, сведения о программе</td>
+    <td align="center" width="50%">Язык переключается на лету</td>
+  </tr>
+</table>
 
 ## Дизайн кнопки
 
 <p align="center">
-<img src="docs/images/button-styles.png" width="420" alt="Три дизайна кнопки: Классика, Стекло, Зелёный">
+  <img src="docs/images/button-styles.png" width="620" alt="Три дизайна кнопки: Классика, Стекло, Зелёный">
 </p>
 
-<img src="docs/images/button-wave.png" width="620" alt="Капсула со «стоп» и волной уровня громкости в трёх стилях">
+<p align="center">
+  <img src="docs/images/button-wave.png" width="620" alt="Капсула со «стоп» и волной уровня громкости в трёх стилях">
+</p>
 
 - **Классика** — синий круг с динамиком; при синтезе и чтении — тёмная капсула с красной кнопкой «стоп» и белой волной громкости.
 - **Стекло** — светлая матовая капсула, тёмный динамик и красная кнопка «стоп».
