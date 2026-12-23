@@ -51,14 +51,13 @@ const WM_DPICHANGED_: u32 = 0x02E0;
 
 const CHIPS: [(f64, K); 4] = [(2.0, K::Chip2s), (5.0, K::Chip5s), (10.0, K::Chip10s), (0.0, K::ChipNever)];
 const HOTKEYS: [&str; 5] = ["ctrl+alt+s", "ctrl+shift+s", "ctrl+alt+q", "ctrl+shift+q", ""];
-const PAGES: usize = 4;
+const PAGES: usize = 3;
 const VOICE_COUNT: usize = 3;
 
 fn nav_label(i: usize) -> &'static str {
     tr(match i {
         0 => K::NavVoice,
         1 => K::NavButton,
-        2 => K::NavControls,
         _ => K::NavGeneral,
     })
 }
@@ -67,7 +66,6 @@ fn nav_sub(i: usize) -> &'static str {
     tr(match i {
         0 => K::NavVoiceSub,
         1 => K::NavButtonSub,
-        2 => K::NavControlsSub,
         _ => K::NavGeneralSub,
     })
 }

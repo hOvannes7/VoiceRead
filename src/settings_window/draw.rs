@@ -319,7 +319,6 @@ pub(super) fn draw_ui(pix: &mut Pixmap, ui: &mut Ui, k: f32) -> Vec<TextItem> {
     match ui.page {
         0 => page_voice(&mut c, ui),
         1 => page_button(&mut c, ui),
-        2 => page_control(&mut c, ui),
         _ => page_general(&mut c, ui),
     }
 
@@ -412,52 +411,34 @@ fn page_button(c: &mut Canvas, ui: &mut Ui) {
         c.row(base + 8.0, title, desc, NUM_X - CX - PADX - 8.0);
         number(c, ui, field, base + 11.0, "px");
     }
-}
 
-fn page_control(c: &mut Canvas, ui: &mut Ui) {
-    let lw = CW - 2.0 * PADX;
-    c.card(CARD_Y, 84.0);
-    c.text(tr(K::HotkeyTitle), (CX + PADX, CARD_Y + 16.0, 200.0, 18.0), Ts::Semi, T_MAIN, Align::Left);
+    // горячая клавиша — в самом низу раздела «Кнопка»
+    let hy = y + 186.0 + 12.0;
+    c.card(hy, 84.0);
+    c.text(tr(K::HotkeyTitle), (CX + PADX, hy + 16.0, 200.0, 18.0), Ts::Semi, T_MAIN, Align::Left);
     let value = hotkey_title(&ui.settings.hotkey);
-    select(c, ui, Id::Hotkey, (CX + PADX, CARD_Y + 38.0, 200.0, FIELD_H), &value);
+    select(c, ui, Id::Hotkey, (CX + PADX, hy + 38.0, 200.0, FIELD_H), &value);
     c.text(
         tr(K::HotkeyDesc),
-        (CX + PADX + 214.0, CARD_Y + 36.0, lw - 214.0, 36.0),
+        (CX + PADX + 214.0, hy + 36.0, lw - 214.0, 36.0),
         Ts::Small,
         T_MUTED,
         Align::Wrap,
     );
     c.text(
         tr(K::HotkeyHint),
-        (CX, CARD_Y + 96.0, CW, 20.0),
+        (CX, hy + 96.0, CW, 20.0),
         Ts::Small,
         T_MUTED,
         Align::Left,
     );
-
-    let y = CARD_Y + 136.0;
-    c.card(y, 224.0);
-    let version = format!("VoiceRead {}", env!("CARGO_PKG_VERSION"));
-    let rows: [(String, &'static str); 4] = [
-        (version, tr(K::AboutTagline)),
-        (tr(K::AboutModel).to_string(), tr(K::AboutModelDesc)),
-        (tr(K::AboutReading).to_string(), tr(K::AboutReadingDesc)),
-        (tr(K::AboutSettingsFile).to_string(), "%LOCALAPPDATA%\\VoiceRead\\settings.txt"),
-    ];
-    for (i, (title, desc)) in rows.into_iter().enumerate() {
-        let base = y + 8.0 + 52.0 * i as f32;
-        if i > 0 {
-            c.hline(CX + PADX, base, lw);
-        }
-        c.row(base + 8.0, &title, desc, lw);
-    }
 }
 
 fn page_general(c: &mut Canvas, ui: &mut Ui) {
     let lw = CW - 2.0 * PADX;
     // как в VoiceType: карточка 60, поле 230×30 прижато вправо
     c.card(CARD_Y, 60.0);
-    c.row(CARD_Y + 10.0, tr(K::LangTitle), tr(K::LangDesc), 230.0);
+    c.row(CARD_Y + 10.0, tr(K::LangTitle), tr(K::LangDesc), lw - 230.0 - 16.0);
     let lang = ui.settings.language.title();
     select(c, ui, Id::Language, (CX + CW - PADX - 230.0, CARD_Y + 15.0, 230.0, FIELD_H), lang);
 
@@ -474,7 +455,26 @@ fn page_general(c: &mut Canvas, ui: &mut Ui) {
         ui.settings.autostart,
     );
 
-    c.text(tr(K::GeneralHint), (CX, y + 84.0, lw, 20.0), Ts::Small, T_MUTED, Align::Left);
+    let hint_y = y + 84.0;
+    c.text(tr(K::GeneralHint), (CX, hint_y, lw, 20.0), Ts::Small, T_MUTED, Align::Left);
+
+    // сведения о программе (перенесены из раздела «Управление»)
+    let about = hint_y + 32.0;
+    c.card(about, 224.0);
+    let version = format!("VoiceRead {}", env!("CARGO_PKG_VERSION"));
+    let rows: [(String, &'static str); 4] = [
+        (version, tr(K::AboutTagline)),
+        (tr(K::AboutModel).to_string(), tr(K::AboutModelDesc)),
+        (tr(K::AboutReading).to_string(), tr(K::AboutReadingDesc)),
+        (tr(K::AboutSettingsFile).to_string(), "%LOCALAPPDATA%\\VoiceRead\\settings.txt"),
+    ];
+    for (i, (title, desc)) in rows.into_iter().enumerate() {
+        let base = about + 8.0 + 52.0 * i as f32;
+        if i > 0 {
+            c.hline(CX + PADX, base, lw);
+        }
+        c.row(base + 8.0, &title, desc, lw);
+    }
 }
 
 /// Строка-переключатель, как `ItemKind::Switch` в VoiceType: кликабельна и подсвечивается
